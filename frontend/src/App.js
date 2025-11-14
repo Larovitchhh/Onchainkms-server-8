@@ -33,7 +33,6 @@ function App() {
         }
         setRanking(items);
         setLoading(false);
-
         try {
           if (sdk?.ready && typeof sdk.ready === "function") await sdk.ready();
           if (sdk?.actions?.ready && typeof sdk.actions.ready === "function") await sdk.actions.ready();
@@ -81,6 +80,35 @@ function App() {
   // Ranking
   return (
     <NewThemeWrapper>
+      {/* Botón: Únete al Club Strava */}
+            <div className="flex flex-col items-center mt-4 mb-6">
+        <button
+          onClick={() => {
+            if (sdk?.actions?.openUrl) {
+              sdk.actions.openUrl("https://www.strava.com/clubs/onchainkms");
+            } else {
+              window.open("https://www.strava.com/clubs/onchainkms", "_blank");
+            }
+          }}
+          style={{
+            display: "inline-block",
+            padding: "10px 18px",
+            background: "#fc4c02",
+            color: "white",
+            borderRadius: "8px",
+            fontWeight: "bold",
+            textDecoration: "none",
+            marginBottom: "20px",
+            boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
+            fontSize: "16px",
+            border: "none",
+            cursor: "pointer",
+          }}
+        >
+          🚴 Únete al Club OnchainKMS en Strava
+        </button>
+      </div>
+
       <div className="flex flex-col items-center justify-center mb-6">
         <img
           src="/logo.png"
@@ -108,20 +136,14 @@ function App() {
                   {athlete}
                 </span>
                 <div className="flex flex-col items-end">
-                  <span className="text-baseBlueLight font-semibold">
-                    {kms.toFixed(2)} km
-                  </span>
+                  <span className="text-baseBlueLight font-semibold">{kms.toFixed(2)} km</span>
                   <div className="w-24 bg-white/10 rounded-full h-2 mt-1">
                     <div
                       className="xp-bar"
-                      style={{
-                        width: `${Math.min((xp / 1000) * 100, 100)}%`,
-                      }}
+                      style={{ width: `${Math.min((xp / 1000) * 100, 100)}%` }}
                     ></div>
                   </div>
-                  <span className="text-xpGold text-sm font-mono mt-1">
-                    {xp} XP
-                  </span>
+                  <span className="text-xpGold text-sm font-mono mt-1">{xp} XP</span>
                 </div>
               </li>
             );
