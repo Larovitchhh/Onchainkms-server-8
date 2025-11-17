@@ -51,7 +51,7 @@
   </div>
 
   <script>
-    console.log("✅ HTML cargado correctamente (ranking con XP)");
+    console.log("✅ HTML cargado correctamente (ranking con Farcaster)");
 
     async function loadRanking() {
       const statusEl = document.getElementById('status');
@@ -63,11 +63,8 @@
 
       try {
         const url = window.location.origin + '/api/ranking';
-        console.log("⏳ Solicitando:", url);
-
         const resp = await fetch(url, { cache: 'no-cache' });
         const text = await resp.text();
-        console.log("📦 Respuesta cruda:", text);
 
         let data;
         try {
@@ -83,8 +80,17 @@
           return;
         }
 
-        // Pintar todo el listado
-        data.ranking.forEach((athlete, i) => {
+        // === Cargar el Mapa Strava → FID Farcaster ===
+        let fidMap = {};
+        try {
+          const mapResp = await fetch("/farcaster-map.json");
+          fidMap = await mapResp.json();
+        } catch (e) {
+          console.warn("⚠️ No se pudo cargar farcaster-map.json");
+        }
+
+        // === Pintar el listado (con Farcaster) ===
+        data.ranking.forEach(async (athlete, i) => {
           const dist = Number(athlete.distance_km);
           const xp = Number(athlete.xp);
           const tr = document.createElement('tr');
@@ -94,17 +100,49 @@
           else if (i === 1) medalla = '🥈';
           else if (i === 2) medalla = '🥉';
 
+          let avatar = "";
+          let usernameFC = "";
+
+          const fid = fidMap[athlete.athlete];
+
+          if (fid) {
+            try {
+              const fcResp = await fetch(`/farcaster-profile/${fid}`);
+              const fcData = await fcResp.json();
+
+              if (fcData.pfp) {
+                avatar = `<img src="${fcData.pfp}" width="36" height="36" style="border-radius:50%">`;
+              }
+
+              if (fcData.username) {
+                usernameFC = `@${fcData.username}`;
+              }
+            } catch (e) {
+              console.warn("⚠️ No se pudo obtener perfil Farcaster para:", athlete.athlete);
+            }
+          }
+
           tr.innerHTML = `
             <td class="rank-cell"><span class="medalla">${medalla}</span>${i + 1}</td>
-            <td>${athlete.athlete || '—'}</td>
+            <td>
+              <div style="display:flex; align-items:center; gap:10px;">
+                ${avatar}
+                <div>
+                  <strong>${athlete.athlete}</strong><br>
+                  <small style="color:#555">${usernameFC}</small>
+                </div>
+              </div>
+            </td>
             <td>${!isNaN(dist) ? dist.toFixed(1) : '0.0'}</td>
             <td>${!isNaN(xp) ? xp.toFixed(1) : '0.0'}</td>
           `;
+
           tbody.appendChild(tr);
         });
 
         table.style.display = '';
         statusEl.style.display = 'none';
+
       } catch (err) {
         console.error("❌ Error cargando ranking:", err);
         statusEl.textContent = 'Error al cargar el ranking 😢';
@@ -112,11 +150,7 @@
     }
 
     document.getElementById('refreshBtn').addEventListener('click', loadRanking);
-
-    // Cargar al inicio
     loadRanking();
-
-    // Auto-refresh cada 60s
     setInterval(loadRanking, 60000);
   </script>
 </body>

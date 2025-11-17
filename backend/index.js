@@ -1,4 +1,3 @@
-// === index.js FIXED VERSION ===
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -7,30 +6,50 @@ import cors from "cors";
 import axios from "axios";
 import dotenv from "dotenv";
 import cron from "node-cron";
+import { getFarcasterProfile } from "./farcaster-profile.js";
+import mintActivityRoute from "./routes/mintActivity.js";
+import lastActivityRoute from "./routes/lastActivity.js";
 
-dotenv.config();
-
-const app = express();
-const PORT = process.env.PORT || 3000;
+// =======================================================
+// 🔥 CARGAR .env DESDE EL DIRECTORIO CORRECTO
+// =======================================================
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Config Strava
+dotenv.config({
+  path: path.join(__dirname, ".env"),
+});
+
+console.log("🔐 MINTER_PRIVATE_KEY cargada?", !!process.env.MINTER_PRIVATE_KEY);
+
+// =======================================================
+// CONFIG SERVER
+// =======================================================
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Middlewares
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// =======================================================
+// STRAVA CONFIG
+// =======================================================
 const STRAVA_CLIENT_ID = process.env.STRAVA_CLIENT_ID;
 const STRAVA_CLIENT_SECRET = process.env.STRAVA_CLIENT_SECRET;
 let STRAVA_ACCESS_TOKEN = process.env.STRAVA_ACCESS_TOKEN;
 let STRAVA_REFRESH_TOKEN = process.env.STRAVA_REFRESH_TOKEN;
 let STRAVA_EXPIRES_AT = process.env.STRAVA_EXPIRES_AT;
-const STRAVA_CLUB_ID = process.env.STRAVA_CLUB_ID;
+const STRAVA_CLub_ID = process.env.STRAVA_CLUB_ID;
 
-// Paths
 const DATA_PATH = path.join(__dirname, "data", "ranking.json");
 const TOKENS_PATH = path.join(__dirname, "data", "tokens.json");
 const ENV_PATH = path.join(__dirname, ".env");
 
-// ------------------------------
-// 🔄 Guardar tokens en .env
-// ------------------------------
+// =======================================================
+// GUARDAR NUEVOS TOKENS EN .ENV
+// =======================================================
 function saveTokensToEnv(data) {
   let env = fs.readFileSync(ENV_PATH, "utf8");
   env = env.replace(/STRAVA_ACCESS_TOKEN=.*/g, `STRAVA_ACCESS_TOKEN=${data.access_token}`);
@@ -45,36 +64,32 @@ function saveTokensToEnv(data) {
   console.log("💾 Tokens actualizados en .env correctamente");
 }
 
-// ------------------------------
-// 🔄 Refrescar access token
-// ------------------------------
+// =======================================================
+// REFRESH TOKEN
+// =======================================================
 async function refreshAccessToken() {
   try {
     const res = await axios.post("https://www.strava.com/oauth/token", {
       client_id: STRAVA_CLIENT_ID,
       client_secret: STRAVA_CLIENT_SECRET,
       grant_type: "refresh_token",
-      refresh_token: STRAVA_REFRESH_TOKEN
+      refresh_token: STRAVA_REFRESH_TOKEN,
     });
 
-    console.log("🔁 Nuevo token refrescado");
     saveTokensToEnv(res.data);
     fs.writeFileSync(TOKENS_PATH, JSON.stringify(res.data, null, 2));
-
   } catch (err) {
-    console.error("❌ Error al refrescar token:", err.response?.data || err.message);
+    console.error("❌ Error refrescando token:", err.response?.data || err);
   }
 }
 
-// ------------------------------
-// 📥 /exchange_token
-// ------------------------------
+// =======================================================
+// /exchange_token
+// =======================================================
 app.get("/exchange_token", async (req, res) => {
   try {
     const code = req.query.code;
     if (!code) return res.status(400).send("Falta parámetro code");
-
-    console.log("🔄 Recibiendo code de Strava:", code);
 
     const tokenResponse = await axios.post(
       "https://www.strava.com/oauth/token",
@@ -90,35 +105,28 @@ app.get("/exchange_token", async (req, res) => {
     );
 
     const data = tokenResponse.data;
-    console.log("✅ Tokens recibidos correctamente");
 
     fs.writeFileSync(TOKENS_PATH, JSON.stringify(data, null, 2));
-    console.log("💾 Tokens guardados en tokens.json");
-
     saveTokensToEnv(data);
 
-    res.send(`<h2>Tokens generados con éxito 🎉</h2>`);
+    res.send("<h2>Tokens generados con éxito 🎉</h2>");
   } catch (err) {
-    console.error("❌ Error en /exchange_token:", err.response?.data || err);
-    res.status(500).json({ error: "Error intercambiando código", details: err.response?.data || err });
+    res.status(500).json({ error: "Error intercambiando código", details: err });
   }
 });
 
-// ------------------------------
-// 📊 Obtener ranking desde Strava
-// ------------------------------
+// =======================================================
+// FETCH STRAVA RANKING
+// =======================================================
 async function fetchStravaRanking() {
-  console.log("⏳ Actualizando ranking desde Strava...");
-
   try {
     const now = Math.floor(Date.now() / 1000);
     if (!STRAVA_ACCESS_TOKEN || now >= STRAVA_EXPIRES_AT) {
-      console.log("🔁 Token expirado, refrescando...");
       await refreshAccessToken();
     }
 
     const response = await axios.get(
-      `https://www.strava.com/api/v3/clubs/${STRAVA_CLUB_ID}/activities?per_page=200`,
+      `https://www.strava.com/api/v3/clubs/${STRAVA_CLub_ID}/activities?per_page=200`,
       { headers: { Authorization: `Bearer ${STRAVA_ACCESS_TOKEN}` } }
     );
 
@@ -130,41 +138,66 @@ async function fetchStravaRanking() {
       const distanceKm = (act.distance || 0) / 1000;
 
       let rawType = (act.sport_type || act.type || "").toLowerCase().trim();
-      if (rawType.includes(",")) rawType = rawType.split(",")[0].trim();
-      if (rawType.includes(" ")) rawType = rawType.split(" ")[0].trim();
+      rawType = rawType.split(",")[0].split(" ")[0];
 
       let multiplier = 1;
-      if (["run","walk","hike","trailrun","hiking"].includes(rawType)) multiplier = 5;
-      else if (["mountainbikeride","gravelride","ebikeride","emtb","crosscountryride"].includes(rawType)) multiplier = 2;
-      else if (["ride","roadride","virtualride"].includes(rawType)) multiplier = 1;
-      else if (["swim","swimming"].includes(rawType)) multiplier = 10;
+      if (["run", "walk", "hike", "trailrun", "hiking"].includes(rawType)) multiplier = 5;
+      else if (["mountainbikeride", "gravelride", "ebikeride", "emtb"].includes(rawType)) multiplier = 2;
+      else if (["ride", "roadride", "virtualride"].includes(rawType)) multiplier = 1;
+      else if (["swim", "swimming"].includes(rawType)) multiplier = 10;
 
       const xp = distanceKm * multiplier;
-      if (!rankingMap[athleteName]) rankingMap[athleteName] = { distance_km: 0, xp: 0 };
+
+      if (!rankingMap[athleteName]) {
+        rankingMap[athleteName] = {
+          distance_km: 0,
+          xp: 0,
+          last_activity: null
+        };
+      }
 
       rankingMap[athleteName].distance_km += distanceKm;
       rankingMap[athleteName].xp += xp;
+
+      if (!rankingMap[athleteName].last_activity) {
+        rankingMap[athleteName].last_activity = {
+          id: act.id,
+          km: +distanceKm.toFixed(2),
+          xp: Math.round(xp),
+          type: rawType,
+          timestamp: act.start_date
+        };
+      }
     }
 
     const ranking = Object.entries(rankingMap)
-      .map(([athlete, v]) => ({ athlete, distance_km: +v.distance_km.toFixed(2), xp: Math.round(v.xp) }))
+      .map(([athlete, v]) => ({
+        athlete,
+        distance_km: +v.distance_km.toFixed(2),
+        xp: Math.round(v.xp),
+        last_activity: v.last_activity
+      }))
       .sort((a, b) => b.xp - a.xp);
 
-    const data = { updated_at: new Date().toISOString(), ranking };
-    fs.writeFileSync(DATA_PATH, JSON.stringify(data, null, 2));
-    console.log(`✅ Ranking actualizado (${ranking.length} atletas)`);
+    const data = {
+      updated_at: new Date().toISOString(),
+      ranking
+    };
 
+    fs.writeFileSync(DATA_PATH, JSON.stringify(data, null, 2));
     return data;
+
   } catch (err) {
-    console.error("❌ Error obteniendo datos:", err.response?.data || err.message);
+    console.error("❌ Error ranking:", err);
     return null;
   }
 }
 
-// Cron cada 30 min
 cron.schedule("*/30 * * * *", () => fetchStravaRanking());
 
-// API
+// =======================================================
+// API ranking
+// =======================================================
 app.get("/api/ranking", async (req, res) => {
   try {
     if (fs.existsSync(DATA_PATH)) {
@@ -175,23 +208,55 @@ app.get("/api/ranking", async (req, res) => {
 
     const fresh = await fetchStravaRanking();
     if (fresh) return res.json(fresh);
-    res.status(500).json({ error: "No se pudo actualizar el ranking" });
+
+    res.status(500).json({ error: "No se pudo actualizar" });
   } catch (err) {
     res.status(500).json({ error: "Internal error" });
   }
 });
 
-// Status
-app.get("/status", (req, res) => {
-  res.json({ status: "ok", updated: fs.existsSync(DATA_PATH) ? fs.statSync(DATA_PATH).mtime : null });
+// =======================================================
+// FARCASTER PROFILE
+// =======================================================
+app.get("/farcaster-profile/:fid", async (req, res) => {
+  const fid = req.params.fid;
+  const data = await getFarcasterProfile(fid);
+
+  if (!data) return res.status(404).json({ error: "Perfil no encontrado" });
+  res.json(data);
 });
 
-// SPA fallback
+// =======================================================
+// ACTIVAR MINT
+// =======================================================
+console.log("🔗 Cargando ruta /mint-activity…");
+app.use("/mint-activity", mintActivityRoute);
+
+// =======================================================
+// ACTIVAR NUEVA RUTA: LAST ACTIVITY
+// =======================================================
+console.log("🔗 Cargando ruta /api/last-activity…");
+app.use("/api/last-activity", lastActivityRoute);
+
+// =======================================================
+// ⚡ FARCASTER POST_URL ENDPOINT (NECESARIO!) ⚡
+// =======================================================
+app.post("/api/frame", (req, res) => {
+  res.status(200).send("OK");
+});
+
+// =======================================================
+// FRONTEND
+// =======================================================
+app.use(express.static(path.join(__dirname, "../frontend/build")));
+
 app.get("*", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+  res.sendFile(path.join(__dirname, "../frontend/build", "index.html"));
 });
 
-// Start server
+// =======================================================
+// START SERVER
+// =======================================================
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`✅ Servidor OnchainKMS corriendo en puerto ${PORT}`);
   fetchStravaRanking();

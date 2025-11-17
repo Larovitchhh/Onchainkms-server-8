@@ -1,55 +1,105 @@
 {
-  "updated_at": "2025-11-14T18:30:04.189Z",
+  "updated_at": "2025-11-17T19:00:04.298Z",
   "ranking": [
     {
       "athlete": "Juan",
-      "distance_km": 853.31,
-      "xp": 1620
-    },
-    {
-      "athlete": "Jose",
-      "distance_km": 967.98,
-      "xp": 1171
+      "distance_km": 802.05,
+      "xp": 1525,
+      "last_activity": {
+        "km": 5.27,
+        "xp": 26,
+        "type": "trailrun"
+      }
     },
     {
       "athlete": "Manuel",
-      "distance_km": 1001.05,
-      "xp": 1116
+      "distance_km": 1098.23,
+      "xp": 1240,
+      "last_activity": {
+        "km": 0,
+        "xp": 0,
+        "type": "weighttraining"
+      }
+    },
+    {
+      "athlete": "Jose",
+      "distance_km": 989.77,
+      "xp": 1180,
+      "last_activity": {
+        "km": 0,
+        "xp": 0,
+        "type": "weighttraining"
+      }
     },
     {
       "athlete": "Emilio",
-      "distance_km": 350.25,
-      "xp": 900
+      "distance_km": 349.42,
+      "xp": 896,
+      "last_activity": {
+        "km": 10.4,
+        "xp": 52,
+        "type": "run"
+      }
     },
     {
       "athlete": "Juan Antonio",
-      "distance_km": 197.37,
-      "xp": 695
+      "distance_km": 221.41,
+      "xp": 815,
+      "last_activity": {
+        "km": 24.04,
+        "xp": 120,
+        "type": "trailrun"
+      }
     },
     {
       "athlete": "Javier Fernan",
-      "distance_km": 512.12,
-      "xp": 691
+      "distance_km": 461.42,
+      "xp": 669,
+      "last_activity": {
+        "km": 29.34,
+        "xp": 59,
+        "type": "mountainbikeride"
+      }
     },
     {
       "athlete": "Ángel",
-      "distance_km": 327.16,
-      "xp": 536
+      "distance_km": 375.86,
+      "xp": 621,
+      "last_activity": {
+        "km": 52.76,
+        "xp": 106,
+        "type": "ebikeride"
+      }
     },
     {
       "athlete": "Jesus",
-      "distance_km": 393.48,
-      "xp": 418
+      "distance_km": 456.97,
+      "xp": 481,
+      "last_activity": {
+        "km": 51.3,
+        "xp": 51,
+        "type": "ride"
+      }
     },
     {
       "athlete": "Francisco Javier",
-      "distance_km": 175.64,
-      "xp": 415
+      "distance_km": 155.75,
+      "xp": 375,
+      "last_activity": {
+        "km": 34.16,
+        "xp": 68,
+        "type": "mountainbikeride"
+      }
     },
     {
       "athlete": "Antonio",
       "distance_km": 112.87,
-      "xp": 113
+      "xp": 113,
+      "last_activity": {
+        "km": 70.85,
+        "xp": 71,
+        "type": "ride"
+      }
     }
   ]
 }

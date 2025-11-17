@@ -1,26 +1,30 @@
-# === OnchainKMS Git Ignore ===
-
-# Dependencias
+# Node
 node_modules/
-.env
-.env.local
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Builds
-build/
+# Build outputs
+frontend/build/
 dist/
-coverage/
-.cache/
+out/
 
-# Archivos de sistema
-.DS_Store
-Thumbs.db
+# env files
+.env
+*.env
+.env.*
 
 # Logs
+logs/
 *.log
+*.log.*
 
-# Copias de seguridad
-*.bak
-*.old
+# PM2
+pids/
+pms/
+pm2.log
+pm2.pid
+.dump
+
+# Data caches
+data/*.json
